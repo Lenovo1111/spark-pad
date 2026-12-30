@@ -43,23 +43,23 @@ jobs:
 
       - name: Rename and inspect APK
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk SparkPad-v1.0.0.apk
-          ls -lh SparkPad-v1.0.0.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk SparkPad-v1.1.0.apk
+          ls -lh SparkPad-v1.1.0.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SparkPad-v1.0.0
-          path: SparkPad-v1.0.0.apk
+          name: SparkPad-v1.1.0
+          path: SparkPad-v1.1.0.apk
 
-      - name: Publish GitHub Release v1.0.0
+      - name: Publish GitHub Release v1.1.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view v1.0.0 >/dev/null 2>&1; then
-            gh release upload v1.0.0 SparkPad-v1.0.0.apk --clobber
+          if gh release view v1.1.0 >/dev/null 2>&1; then
+            gh release upload v1.1.0 SparkPad-v1.1.0.apk --clobber
           else
-            gh release create v1.0.0 SparkPad-v1.0.0.apk \
-              --title "星火特训 v1.0.0（vivo Pad3 Pro 平板安装包）" \
-              --notes "内置全部 602 条晓晓真人离线语音，连网打开自动热更新最新内容。直接下载 SparkPad-v1.0.0.apk 在安卓平板点击安装即可。"
+            gh release create v1.1.0 SparkPad-v1.1.0.apk \
+              --title "星火特训 v1.1.0（本地秒开防白屏 · 数学/语文大题量基础版）" \
+              --notes "修复首屏白屏问题（改为100%本地优先秒开+后台静默热更新）；精简为纯粹的「数学（8大专项）+ 语文（7大拼音专项）」大题量巩固版，内置全部 602 条晓晓真人离线语音。"
           fi
