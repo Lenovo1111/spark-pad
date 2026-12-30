@@ -3601,11 +3601,15 @@ function dismissInstallBanner() {
   document.getElementById('install-banner').classList.add('hidden');
 }
 
-function isStandalone() {
-  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+function isNativeAPK() {
+  return /SparkPadAPK/i.test(navigator.userAgent);
 }
 
-if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) {
+function isStandalone() {
+  return isNativeAPK() || window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+
+if ('serviceWorker' in navigator && /^https?:/.test(location.protocol) && !isNativeAPK()) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').then((reg) => {
       if (reg.waiting) { waitingSW = reg.waiting; document.getElementById('update-banner').classList.remove('hidden'); }
@@ -3651,6 +3655,11 @@ function applyAppUpdate() {
 }
 
 function checkForUpdates() {
+  if (isNativeAPK()) {
+    showToast('正在从云端拉取最新版本…');
+    setTimeout(() => location.reload(), 250);
+    return;
+  }
   if (!('serviceWorker' in navigator)) { showToast('当前环境不支持在线检查'); return; }
   navigator.serviceWorker.getRegistration().then(reg => {
     if (!reg) { showToast('请通过 HTTPS 地址打开以启用热更新'); return; }
@@ -3660,7 +3669,16 @@ function checkForUpdates() {
 
 function refreshAudioCacheCount() {
   const badge = document.getElementById('cache-badge');
+  const bar = document.getElementById('cache-bar');
+  const btn = document.getElementById('btn-precache');
   if (!badge) return;
+  if (isNativeAPK()) {
+    const total = (window.AUDIO_MANIFEST && Object.keys(window.AUDIO_MANIFEST.clips || {}).length) || 602;
+    badge.textContent = `✓ 已内置全部 ${total} 条离线语音`;
+    if (bar) bar.style.width = '100%';
+    if (btn) btn.classList.add('hidden');
+    return;
+  }
   if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
     navigator.serviceWorker.controller.postMessage({ type: 'GET_AUDIO_CACHE_COUNT' });
   } else {
