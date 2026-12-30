@@ -1,6 +1,6 @@
 // Spark Pad Service Worker — Network-First shell for seamless hot updates, Cache-First MP3 audio for instant offline playback.
-const APP_VERSION = 'v1.0.0';
-const SHELL_CACHE = 'spark-pad-shell-v1';
+const APP_VERSION = 'v1.1.0';
+const SHELL_CACHE = 'spark-pad-shell-v1.1.0';
 const AUDIO_CACHE = 'spark-pad-audio-v1';
 
 const SHELL_ASSETS = [
