@@ -51,6 +51,7 @@
     --pinyin-font: "Segoe UI", "PingFang SC", "Noto Sans", "Microsoft YaHei", system-ui, sans-serif;
     --mono: "JetBrains Mono", "Cascadia Mono", "Consolas", ui-monospace, monospace;
     --top-h: 68px;
+    --timer-h: 56px;
   }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -128,6 +129,85 @@
   .icon-btn:active { transform: scale(0.96); }
   .icon-btn.active { background: var(--blue-soft); border-color: var(--blue); color: var(--blue-dark); }
   .icon-btn.orange-act.active { background: var(--orange-soft); border-color: var(--orange); color: var(--orange-dark); }
+  .icon-btn.timer-trigger { background: var(--blue-soft); border-color: var(--blue-border); color: var(--blue-dark); }
+  .icon-btn.timer-trigger.running { background: var(--orange-soft); border-color: var(--orange); color: var(--orange-dark); }
+
+  /* Sticky Parent Timer Bar */
+  .timer-bar {
+    position: sticky; top: var(--top-h); z-index: 35;
+    background: rgba(239, 246, 255, 0.96);
+    backdrop-filter: blur(8px);
+    border-bottom: 1.5px solid var(--blue-border);
+    padding: 7px calc(18px + env(safe-area-inset-right)) 7px calc(18px + env(safe-area-inset-left));
+    box-shadow: var(--shadow-sm);
+  }
+  .timer-bar.warn {
+    background: rgba(255, 247, 237, 0.97);
+    border-bottom-color: var(--orange-border);
+  }
+  .timer-bar.paused {
+    background: rgba(241, 245, 249, 0.97);
+    border-bottom-color: var(--border-strong);
+  }
+  .timer-bar-inner {
+    max-width: 1180px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap;
+  }
+  .tb-left {
+    display: flex; align-items: center; gap: 10px; min-width: 200px; flex: 0 1 280px;
+  }
+  .tb-clock {
+    font-family: var(--mono); font-size: 24px; font-weight: 900;
+    color: var(--blue-dark); letter-spacing: 0.5px; line-height: 1;
+    min-width: 74px;
+  }
+  .timer-bar.warn .tb-clock { color: var(--orange-dark); }
+  .timer-bar.paused .tb-clock { color: var(--text-dim); }
+  .tb-prog-col { flex: 1; min-width: 96px; display: flex; flex-direction: column; gap: 3px; }
+  .tb-prog-track { width: 100%; height: 7px; border-radius: 999px; background: rgba(37, 99, 235, 0.14); overflow: hidden; }
+  .timer-bar.warn .tb-prog-track { background: rgba(234, 88, 12, 0.16); }
+  .tb-prog-fill { height: 100%; background: var(--blue); border-radius: 999px; transition: width 0.4s linear; }
+  .timer-bar.warn .tb-prog-fill { background: var(--orange); }
+  .tb-meta-line { font-size: 11.5px; font-weight: 700; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+
+  .tb-stats { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .tb-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 10px; border-radius: 999px;
+    background: #fff; border: 1px solid var(--border);
+    font-size: 13px; font-weight: 800; color: var(--text);
+  }
+  .tb-pill.math b { color: var(--blue); }
+  .tb-pill.pyread b { color: var(--orange); }
+  .tb-pill.pywrite b { color: var(--purple); }
+  .tb-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+  body.timer-active .py-spotlight { top: calc(var(--top-h) + var(--timer-h)); }
+
+  /* Quick Duration Pills & History List */
+  .dur-pills { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
+  .dur-pill {
+    min-height: 42px; padding: 6px 15px; border-radius: 11px;
+    border: 1.5px solid var(--border-strong); background: #fff;
+    font-size: 14.5px; font-weight: 800; cursor: pointer;
+  }
+  .dur-pill.active { background: var(--blue); border-color: var(--blue-dark); color: #fff; }
+  .lock-row {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+    border-radius: 12px; background: var(--bg); border: 1px solid var(--border);
+    cursor: pointer; user-select: none; font-size: 14px; font-weight: 800;
+  }
+  .lock-row input[type="checkbox"] { width: 19px; height: 19px; accent-color: var(--blue); cursor: pointer; }
+  .hist-item {
+    background: #fff; border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px 12px; display: flex; flex-direction: column; gap: 4px;
+  }
+  .hist-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; font-weight: 800; color: var(--text-secondary); }
+  .hist-metrics { display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 800; }
+  .report-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
+  .report-box { background: var(--bg); border: 1px solid var(--border); border-radius: 14px; padding: 12px 10px; text-align: center; }
+  .report-val { font-size: 24px; font-weight: 900; margin-top: 3px; }
 
   /* Update Banner */
   .update-bar {
@@ -340,8 +420,46 @@
 
   /* Chinese / Pinyin Styles */
   .py-sub-grid-tabs {
-    display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px; margin-bottom: 12px;
+    display: grid; grid-template-columns: repeat(8, 1fr); gap: 7px; margin-bottom: 12px;
   }
+  /* Pinyin Four-Line Three-Space Writing Canvas */
+  .write-layout {
+    display: grid; grid-template-columns: 1.55fr 0.75fr; gap: 14px; align-items: stretch;
+  }
+  .write-canvas-wrap {
+    position: relative;
+    background: #fffef9;
+    border: 2px solid var(--border-strong);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.04);
+  }
+  .write-canvas-wrap canvas {
+    display: block; width: 100%; height: 270px;
+    touch-action: none; cursor: crosshair;
+  }
+  .write-canvas-foot {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 13px; background: var(--bg-soft); border-top: 1px solid var(--border);
+    font-size: 12.5px; font-weight: 700; color: var(--text-dim);
+  }
+  .write-side {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 16px; padding: 14px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+  }
+  .write-target-box {
+    background: #fff; border: 1.5px solid var(--border); border-radius: 14px;
+    padding: 12px; text-align: center;
+  }
+  .write-target-sym {
+    font-family: var(--pinyin-font); font-size: 46px; font-weight: 900; line-height: 1.15;
+    color: var(--blue); margin: 4px 0;
+  }
+  .write-target-sym.final { color: var(--orange); }
+  .write-target-sym.whole { color: var(--purple); font-size: 38px; }
+  .write-target-sym.hidden-mode { color: var(--text-dim); font-size: 38px; }
+  .write-actions { display: flex; flex-direction: column; gap: 8px; }
   .py-spotlight {
     position: sticky; top: var(--top-h); z-index: 25;
     background: var(--card); border: 1.5px solid var(--blue-border);
@@ -468,12 +586,15 @@
   .hidden { display: none !important; }
   @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
 
+  @media (max-width: 980px) {
+    .py-sub-grid-tabs { grid-template-columns: repeat(4, 1fr); }
+    .write-layout { grid-template-columns: 1fr; }
+  }
   @media (max-width: 900px) {
     .sub-grid { grid-template-columns: repeat(2, 1fr); }
-    .py-sub-grid-tabs { grid-template-columns: repeat(4, 1fr); }
     .math-grid, .grid-2, .py-sub-pair { grid-template-columns: 1fr; }
     .tone-grid { grid-template-columns: repeat(2, 1fr); }
-    .summary-stats { grid-template-columns: 1fr; }
+    .summary-stats, .report-grid { grid-template-columns: 1fr; }
     .stat-pill { display: none; }
   }
   @media (max-width: 560px) {
@@ -493,11 +614,34 @@
   </div>
   <div class="top-right">
     <div class="stat-pill" id="top-today">今日已练 0 题</div>
+    <button class="icon-btn timer-trigger" id="btn-timer-top" onclick="openTimerModal()">⏱️ 定时</button>
     <button class="icon-btn" onclick="openMistakeModal()">📌 错题本 <span id="top-mistake-cnt" style="color:var(--rose);">0</span></button>
     <button class="icon-btn" id="btn-sound" onclick="toggleSound()">🔊</button>
     <button class="icon-btn" onclick="openParentModal()">⚙️ 家长</button>
   </div>
 </header>
+
+<!-- Sticky Active Learning Timer Bar (shown while timed session is active) -->
+<div class="timer-bar hidden" id="timer-bar">
+  <div class="timer-bar-inner">
+    <div class="tb-left">
+      <div class="tb-clock" id="tb-clock">15:00</div>
+      <div class="tb-prog-col">
+        <div class="tb-prog-track"><div class="tb-prog-fill" id="tb-prog-fill" style="width:100%"></div></div>
+        <div class="tb-meta-line" id="tb-meta">定时学习中</div>
+      </div>
+    </div>
+    <div class="tb-stats">
+      <span class="tb-pill math">🧮 数学 <b id="tb-math">0</b>题</span>
+      <span class="tb-pill pyread">🔊 拼音读 <b id="tb-pyread">0</b>次</span>
+      <span class="tb-pill pywrite">✍️ 拼音写 <b id="tb-pywrite">0</b>个</span>
+    </div>
+    <div class="tb-actions">
+      <button class="btn sm" id="tb-pause-btn" onclick="requestTimerAction('togglePause')">⏸ 暂停</button>
+      <button class="btn sm danger" id="tb-finish-btn" onclick="requestTimerAction('finish')">⏹ 提前结束</button>
+    </div>
+  </div>
+</div>
 
 <!-- Hot update banner (shown when APK/SW downloads a newer version in background) -->
 <div class="update-bar hidden" id="update-bar">
@@ -704,6 +848,53 @@
       </div>
     </div>
   </section>
+
+  <!-- PY 8: Four-Line Three-Space Pinyin Writing Canvas -->
+  <section id="py-panel-write" class="hidden">
+    <div class="card">
+      <div class="row-between" style="margin-bottom:12px;">
+        <div class="tool-group">
+          <span class="tool-label">范围：</span>
+          <button class="icon-btn orange-act active" data-wscope="all" onclick="setWriteScope('all')">全部63</button>
+          <button class="icon-btn orange-act" data-wscope="init" onclick="setWriteScope('init')">声母23</button>
+          <button class="icon-btn orange-act" data-wscope="final" onclick="setWriteScope('final')">韵母24</button>
+          <button class="icon-btn orange-act" data-wscope="whole" onclick="setWriteScope('whole')">整体认读16</button>
+        </div>
+        <div class="tool-group">
+          <button class="icon-btn orange-act active" id="pw-mode-trace" onclick="setWriteMode('trace')">描红显示</button>
+          <button class="icon-btn orange-act" id="pw-mode-dictate" onclick="setWriteMode('dictate')">默写隐藏</button>
+          <span class="badge green" id="pw-done-badge">本次已写 0 个</span>
+        </div>
+      </div>
+
+      <div class="write-layout">
+        <div>
+          <div class="write-canvas-wrap">
+            <canvas id="write-canvas"></canvas>
+            <div class="write-canvas-foot">
+              <span id="pw-stroke-status">请在四线三格中用手指或手写笔书写</span>
+              <span id="pw-grid-hint">红色中格为主体区</span>
+            </div>
+          </div>
+          <div class="feedback" id="pw-fb" style="margin-top:10px;">写好后点击右侧「✓ 写好下一个」即可计入书写数量</div>
+        </div>
+
+        <div class="write-side">
+          <div class="write-target-box">
+            <span class="badge" id="pw-cat-badge">声母（23个）</span>
+            <div class="write-target-sym" id="pw-target-sym">b</div>
+            <div class="muted" id="pw-target-tip">右下半圆，双唇紧闭轻短发音</div>
+          </div>
+          <div class="write-actions">
+            <button class="btn orange" id="pw-play-btn" onclick="playWriteAudio()">🔊 听读音</button>
+            <button class="btn" id="pw-clear-btn" onclick="clearWriteCanvas()">🧹 清空重写</button>
+            <button class="btn success" id="pw-submit-btn" onclick="submitPyWrite()">✓ 写好下一个</button>
+            <button class="btn sm" onclick="skipPyWrite()">换一个（不计数）</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <!-- MISTAKE BOOK MODAL -->
@@ -726,7 +917,7 @@
 <div class="modal-mask" id="parent-modal">
   <div class="modal">
     <div class="row-between" style="margin-bottom:12px;">
-      <strong style="font-size:18px;">🛡️ 家长看板 · <span id="parent-ver">v1.1.0</span></strong>
+      <strong style="font-size:18px;">🛡️ 家长看板 · <span id="parent-ver">v1.2.0</span></strong>
       <button class="btn sm" onclick="closeModal('parent-modal')">关闭 ✕</button>
     </div>
     <div id="parent-lock">
@@ -738,6 +929,13 @@
       <div id="parent-pwd-err" style="color:var(--rose);font-size:13px;margin-top:6px;"></div>
     </div>
     <div id="parent-body" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+      <div style="background:var(--bg);padding:13px;border-radius:13px;">
+        <div class="row-between" style="margin-bottom:6px;">
+          <span style="font-weight:900;">⏱️ 定时学习历史记录</span>
+          <span class="muted" id="p-timer-cnt">0 条</span>
+        </div>
+        <div id="p-timer-history" style="display:flex;flex-direction:column;gap:7px;max-height:220px;overflow-y:auto;"></div>
+      </div>
       <div style="background:var(--bg);padding:13px;border-radius:13px;">
         <div style="font-weight:900;margin-bottom:6px;">📊 数学 8 大专项掌握情况</div>
         <div id="p-math-table" style="font-size:13px;line-height:1.85;color:var(--text-secondary);"></div>
@@ -758,6 +956,111 @@
   </div>
 </div>
 
+<!-- TIMER SETUP & HISTORY MODAL -->
+<div class="modal-mask" id="timer-modal">
+  <div class="modal">
+    <div class="row-between" style="margin-bottom:12px;">
+      <strong style="font-size:18px;">⏱️ 家长定时学习设置</strong>
+      <button class="btn sm" onclick="closeModal('timer-modal')">关闭 ✕</button>
+    </div>
+
+    <div id="tm-running-notice" class="hidden" style="background:var(--orange-soft);border:1.5px solid var(--orange-border);border-radius:13px;padding:12px 14px;margin-bottom:12px;">
+      <div style="font-weight:900;color:var(--orange-dark);margin-bottom:4px;">当前定时学习进行中</div>
+      <div class="muted" id="tm-running-desc">剩余 --:--</div>
+      <div style="display:flex;gap:8px;margin-top:10px;">
+        <button class="btn sm" onclick="closeModal('timer-modal');requestTimerAction('togglePause')">暂停 / 继续</button>
+        <button class="btn sm danger" onclick="closeModal('timer-modal');requestTimerAction('finish')">提前结束并出报告</button>
+      </div>
+    </div>
+
+    <div id="tm-setup-box">
+      <div style="font-weight:800;font-size:14px;margin-bottom:4px;">选择本次专注时长（分钟）：</div>
+      <div class="dur-pills" id="tm-dur-pills">
+        <button type="button" class="dur-pill" data-min="5" onclick="selectTimerPreset(5)">5分钟</button>
+        <button type="button" class="dur-pill" data-min="10" onclick="selectTimerPreset(10)">10分钟</button>
+        <button type="button" class="dur-pill active" data-min="15" onclick="selectTimerPreset(15)">15分钟</button>
+        <button type="button" class="dur-pill" data-min="20" onclick="selectTimerPreset(20)">20分钟</button>
+        <button type="button" class="dur-pill" data-min="30" onclick="selectTimerPreset(30)">30分钟</button>
+      </div>
+      <div class="grid-2" style="margin-bottom:12px;">
+        <div>
+          <div class="muted" style="margin-bottom:4px;">自定义分钟数（1~120）</div>
+          <input type="number" class="input-field" id="tm-custom-min" min="1" max="120" value="15" oninput="syncTimerPresetHighlight()" />
+        </div>
+        <div>
+          <div class="muted" style="margin-bottom:4px;">本次学习备注（可选）</div>
+          <input type="text" class="input-field" id="tm-note-in" maxlength="40" placeholder="如：晚饭后基础巩固" />
+        </div>
+      </div>
+      <label class="lock-row" style="margin-bottom:14px;">
+        <input type="checkbox" id="tm-lock-chk" checked />
+        <span>🔒 家长密码锁（暂停或提前结束需输入家长密码）</span>
+      </label>
+      <button class="btn primary" id="tm-start-btn" style="width:100%;min-height:50px;font-size:16px;" onclick="startTimerSession()">▶ 开始定时学习</button>
+    </div>
+
+    <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+      <div class="row-between" style="margin-bottom:8px;">
+        <strong style="font-size:14.5px;">📋 最近定时历史记录</strong>
+        <span class="muted" id="tm-hist-cnt">0 条</span>
+      </div>
+      <div id="tm-history-list" style="display:flex;flex-direction:column;gap:7px;max-height:220px;overflow-y:auto;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- PARENT PASSWORD VERIFY MODAL (FOR LOCKED TIMER PAUSE / FINISH) -->
+<div class="modal-mask" id="timer-pwd-modal">
+  <div class="modal" style="max-width:420px;">
+    <div class="row-between" style="margin-bottom:10px;">
+      <strong style="font-size:17px;" id="tpwd-title">🔒 家长密码验证</strong>
+      <button class="btn sm" onclick="closeModal('timer-pwd-modal')">取消</button>
+    </div>
+    <div class="muted" id="tpwd-desc" style="margin-bottom:10px;">已开启家长密码锁，请输入家长密码继续操作（默认 1234）</div>
+    <div style="display:flex;gap:8px;">
+      <input type="password" class="input-field" id="tpwd-in" placeholder="输入家长密码" onkeydown="if(event.key==='Enter')confirmTimerPwd()" />
+      <button class="btn primary" id="tpwd-confirm-btn" onclick="confirmTimerPwd()">确认</button>
+    </div>
+    <div id="tpwd-err" style="color:var(--rose);font-size:13px;margin-top:7px;"></div>
+  </div>
+</div>
+
+<!-- TIMER COMPLETION REPORT MODAL -->
+<div class="modal-mask" id="timer-report-modal">
+  <div class="modal" style="max-width:560px;text-align:center;">
+    <h2 style="margin:0 0 4px;" id="tr-title">⏰ 本次定时学习报告</h2>
+    <div class="muted" id="tr-sub">专注完成！成绩已自动保存到家长看板</div>
+    <div class="report-grid">
+      <div class="report-box">
+        <div class="muted">定时时长</div>
+        <div class="report-val" style="color:var(--text);" id="tr-plan">15分钟</div>
+      </div>
+      <div class="report-box">
+        <div class="muted">实际专注时长</div>
+        <div class="report-val" style="color:var(--blue);" id="tr-actual">15分00秒</div>
+      </div>
+      <div class="report-box">
+        <div class="muted">总完成量</div>
+        <div class="report-val" style="color:var(--green);" id="tr-total">0 项</div>
+      </div>
+      <div class="report-box">
+        <div class="muted">🧮 数学做题</div>
+        <div class="report-val" style="color:var(--blue);" id="tr-math">0 题</div>
+        <div class="muted" id="tr-math-acc" style="font-size:11.5px;margin-top:2px;">一次正确率 -</div>
+      </div>
+      <div class="report-box">
+        <div class="muted">🔊 拼音读 / 听</div>
+        <div class="report-val" style="color:var(--orange);" id="tr-pyread">0 次</div>
+      </div>
+      <div class="report-box">
+        <div class="muted">✍️ 拼音书写</div>
+        <div class="report-val" style="color:var(--purple);" id="tr-pywrite">0 个</div>
+      </div>
+    </div>
+    <button class="btn primary" style="min-width:180px;" onclick="closeModal('timer-report-modal')">收下报告 ✓</button>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 <script>
 // Runtime error safety bar (never leave a silent white screen)
@@ -772,8 +1075,9 @@ window.addEventListener('error', function(e) {
 // ============================================================
 // 0. VERSION, STATE & AUDIO ENGINE
 // ============================================================
-const APP_VERSION = 'v1.1.0';
+const APP_VERSION = 'v1.2.0';
 const STORAGE_KEY = 'spark_pad_focus_v1';
+const TIMER_STORAGE_KEY = 'spark_pad_active_timer_v1';
 const TODAY_STR = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -789,7 +1093,8 @@ function defaultState() {
     mathStats: ms,
     mathMistakes: [], // [{ id, cat, a, b, op, ans, count }]
     pyMastered: {},
-    pyErrors: {}
+    pyErrors: {},
+    timerHistory: []
   };
 }
 
@@ -804,6 +1109,7 @@ function loadState() {
     m.mathStats = Object.assign(d.mathStats, p.mathStats || {});
     if (!m.daily || m.daily.date !== TODAY_STR()) m.daily = { date: TODAY_STR(), count: 0 };
     if (!Array.isArray(m.mathMistakes)) m.mathMistakes = [];
+    if (!Array.isArray(m.timerHistory)) m.timerHistory = [];
     return m;
   } catch (e) {
     return defaultState();
@@ -859,6 +1165,7 @@ function playSFX(type) {
   else if (type === 'ok') { beep(523.25, 0, 0.09, 0.08); beep(783.99, 0.07, 0.14, 0.09); }
   else if (type === 'err') { beep(220, 0, 0.1, 0.065, 'triangle'); beep(175, 0.07, 0.13, 0.055, 'triangle'); }
   else if (type === 'done') { beep(523.25, 0, 0.1, 0.08); beep(659.25, 0.08, 0.1, 0.08); beep(783.99, 0.16, 0.2, 0.1); }
+  else if (type === 'alarm') { beep(587.33, 0, 0.12, 0.10); beep(783.99, 0.13, 0.12, 0.10); beep(1046.5, 0.26, 0.14, 0.11); beep(1046.5, 0.44, 0.26, 0.11); }
 }
 
 let sharedAudio = null, lastAudioUrl = '', lastAudioFailed = false, audioToken = 0, seqTimer = null;
@@ -1312,7 +1619,7 @@ function switchSubject(s) {
   document.getElementById('view-math').classList.toggle('hidden', s !== 'math');
   document.getElementById('view-py').classList.toggle('hidden', s !== 'py');
   stopAudio();
-  if (s === 'math') { renderMathCats(); if (!math.q) nextMathQ(); }
+  if (s === 'math') { renderMathCats(); if (!math.q || math.submitting) nextMathQ(); }
   else { renderPyTabs(); showPyPanel(py.tab); }
 }
 
@@ -1345,6 +1652,7 @@ const math = {
   input: '',
   stepIdx: 0,
   hadErr: false,
+  submitting: false,
   qStart: 0
 };
 
@@ -1556,7 +1864,7 @@ function nextMathQ() {
     }
     math.q = genMathQ(math.cat);
   }
-  math.input = ''; math.stepIdx = 0; math.hadErr = false; math.qStart = Date.now();
+  math.input = ''; math.stepIdx = 0; math.hadErr = false; math.submitting = false; math.qStart = Date.now();
   clearScratch();
   renderMathStage();
 }
@@ -1662,7 +1970,7 @@ function mathBack() {
 }
 
 function mathSubmit() {
-  if (!math.q || !math.input) return;
+  if (!math.q || !math.input || math.submitting) return;
   const q = math.q;
   const val = parseInt(math.input, 10);
   const useStep = math.mode === 'step' && q.steps.length > 0;
@@ -1702,6 +2010,8 @@ function recordMistake(q) {
 }
 
 function completeMathQ() {
+  if (math.submitting) return;
+  math.submitting = true;
   playSFX('ok');
   const q = math.q;
   const elapsed = Math.min(60000, Date.now() - math.qStart);
@@ -1718,6 +2028,7 @@ function completeMathQ() {
   }
   STATE.daily.count++;
   saveState();
+  recordTimerMath(!math.hadErr);
   renderMathCats();
   const fb = document.getElementById('math-feedback');
   fb.className = 'feedback ok';
@@ -1768,7 +2079,7 @@ function clearScratch() { const cv = document.getElementById('scratch-canvas'); 
 </script>
 <script>
 // ============================================================
-// 4. CHINESE (PINYIN): 7 FINE-GRAINED MODULES, PURE PHONETICS
+// 4. CHINESE (PINYIN): 8 FINE-GRAINED MODULES, PURE PHONETICS + WRITING
 // ============================================================
 const PY_TABS = [
   { id: 'pano',    name: '拼音全景表' },
@@ -1777,7 +2088,8 @@ const PY_TABS = [
   { id: 'whole',   name: '整体认读' },
   { id: 'confuse', name: '易混专项' },
   { id: 'tones',   name: '四声声调' },
-  { id: 'magnet',  name: '拼读合成' }
+  { id: 'magnet',  name: '拼读合成' },
+  { id: 'write',   name: '✍️ 拼音书写' }
 ];
 
 const py = {
@@ -1785,9 +2097,9 @@ const py = {
   selectedSym: 'p',
   finalSub: 'all', // 'all' | 'single' | 'compound' | 'nasal'
   confuseIdx: 0,
-  qIdx: 0, qTotal: 20, qOk: 0, qHadErr: false, qBag: [], qTarget: null, qOptions: [], qAudioKey: '', qFallback: '',
-  toneMode: 'learn', toneSetIdx: 0, toneTarget: 0, toneProg: 0,
-  magMode: 'free', magInit: 'b', magFin: 'a', magKey: '', magProg: 0
+  qIdx: 0, qTotal: 20, qOk: 0, qHadErr: false, qLocked: false, qBag: [], qTarget: null, qOptions: [], qAudioKey: '', qFallback: '',
+  toneMode: 'learn', toneSetIdx: 0, toneTarget: 0, toneProg: 0, toneLocked: false,
+  magMode: 'free', magInit: 'b', magFin: 'a', magKey: '', magProg: 0, magLocked: false
 };
 
 function renderPyTabs() {
@@ -1803,7 +2115,7 @@ function renderPyTabs() {
 }
 
 function showPyPanel(tabId) {
-  ['pano', 'quiz', 'tones', 'magnet'].forEach(p => document.getElementById(`py-panel-${p}`).classList.add('hidden'));
+  ['pano', 'quiz', 'tones', 'magnet', 'write'].forEach(p => document.getElementById(`py-panel-${p}`).classList.add('hidden'));
   if (tabId === 'pano') {
     document.getElementById('py-panel-pano').classList.remove('hidden');
     renderPanorama();
@@ -1816,6 +2128,9 @@ function showPyPanel(tabId) {
   } else if (tabId === 'magnet') {
     document.getElementById('py-panel-magnet').classList.remove('hidden');
     renderMagnetPanel();
+  } else if (tabId === 'write') {
+    document.getElementById('py-panel-write').classList.remove('hidden');
+    initWritePanel();
   }
 }
 
@@ -1853,6 +2168,7 @@ function renderPanorama() {
       b.classList.add('selected');
       updateSpotlight();
       playAudioKey(`py:${it.sym}`, it.tts, 0.85);
+      recordTimerPyRead(true);
     };
     return b;
   };
@@ -1915,6 +2231,7 @@ function updateSpotlight() {
         if (tIdx !== undefined) playAudioKey(`tone:${it.sym}:${tIdx}`, hz, 0.84);
         else if (it.tts === hz) playAudioKey(`py:${it.sym}`, hz, 0.84);
         else playAudioKey(null, hz, 0.82);
+        recordTimerPyRead(true);
       };
       bar.appendChild(chip);
     });
@@ -1933,6 +2250,7 @@ function updateSpotlight() {
           { key: `py_short:${d.fin}`, fallbackText: FIN_TTS[d.fin] },
           { key: `mag:${d.init}_${d.fin}`, fallbackText: d.hz }
         ], 155);
+        recordTimerPyRead(true);
       };
       bar.appendChild(chip);
     });
@@ -1983,6 +2301,7 @@ function nextPyQuizQ() {
     return;
   }
   py.qHadErr = false;
+  py.qLocked = false;
   const labelMap = { init: '声母听辨', final: '韵母听辨', whole: '整体认读', confuse: CONFUSE_PACKS[py.confuseIdx].name };
   document.getElementById('pq-label').textContent = labelMap[py.tab];
   document.getElementById('pq-progress').textContent = `第 ${py.qIdx + 1} / ${py.qTotal} 题`;
@@ -2024,11 +2343,14 @@ function nextPyQuizQ() {
 function playPyQuizAudio() { if (py.qAudioKey) playAudioKey(py.qAudioKey, py.qFallback, 0.84); }
 
 function pickPyQuiz(opt, btn) {
+  if (py.qLocked) return;
   const fb = document.getElementById('pq-fb');
   if (opt === py.qTarget) {
+    py.qLocked = true;
     playSFX('ok'); btn.classList.add('ok');
     if (!py.qHadErr) { py.qOk++; STATE.pyMastered[py.qTarget] = (STATE.pyMastered[py.qTarget] || 0) + 1; }
     STATE.daily.count++; saveState();
+    recordTimerPyRead(false);
     fb.className = 'feedback ok'; fb.textContent = `✓ 对了！就是 ${py.qTarget}`;
     py.qIdx++;
     setTimeout(() => { if (currentSubject === 'py' && document.getElementById('py-panel-quiz') && !document.getElementById('py-panel-quiz').classList.contains('hidden')) nextPyQuizQ(); }, 480);
@@ -2057,6 +2379,7 @@ function nextToneSet() {
 }
 function playToneQuiz() { const s = TONE_SETS[py.toneSetIdx]; playAudioKey(`tone:${s.base}:${py.toneTarget}`, s.items[py.toneTarget].hz, 0.82); }
 function renderTonePanel() {
+  py.toneLocked = false;
   const s = TONE_SETS[py.toneSetIdx], isQ = py.toneMode === 'quiz';
   document.getElementById('tn-label').textContent = isQ ? `当前音节：${s.base}（判断第几声）` : `当前音节：${s.base}（点击对比四声）`;
   document.getElementById('tn-prog').textContent = `${Math.min(py.toneProg + 1, 20)} / 20`;
@@ -2067,10 +2390,17 @@ function renderTonePanel() {
     const b = document.createElement('button'); b.className = 'tone-btn';
     b.innerHTML = `<span class="muted">${i + 1} 声</span><svg width="72" height="32" viewBox="0 0 72 32"><path d="${curves[i]}" stroke="${colors[i]}" stroke-width="4" stroke-linecap="round" fill="none"/></svg><span class="tone-py">${isQ ? `${i + 1}声` : it.py}</span>`;
     b.onclick = () => {
-      if (!isQ) { playAudioKey(`tone:${s.base}:${i}`, it.hz, 0.84); return; }
+      if (!isQ) {
+        playAudioKey(`tone:${s.base}:${i}`, it.hz, 0.84);
+        recordTimerPyRead(true);
+        return;
+      }
+      if (py.toneLocked) return;
       const fb = document.getElementById('tn-fb');
       if (i === py.toneTarget) {
+        py.toneLocked = true;
         playSFX('ok'); b.classList.add('ok'); py.toneProg++; STATE.daily.count++; saveState();
+        recordTimerPyRead(false);
         fb.className = 'feedback ok'; fb.textContent = `✓ 对了！第 ${i + 1} 声 ${it.py}`;
         setTimeout(() => {
           if (py.toneProg >= 20) { showToast('🎉 四声辨调 20 题完成！'); py.toneProg = 0; }
@@ -2100,6 +2430,7 @@ function setMagnetMode(m) {
   else renderMagnetPanel();
 }
 function nextMagnetQuiz() {
+  py.magLocked = false;
   py.magKey = MAG_Q_KEYS[randInt(0, MAG_Q_KEYS.length - 1)];
   renderMagnetPanel();
   playMagnetAction();
@@ -2116,11 +2447,15 @@ function playMagnetAction() {
     { key: `py_short:${py.magFin}`, fallbackText: FIN_TTS[py.magFin] },
     { key: `mag:${py.magInit}_${py.magFin}`, fallbackText: e[1] }
   ], 160);
+  recordTimerPyRead(true);
 }
 function checkMagnetQuiz() {
+  if (py.magLocked) return;
   const cur = `${py.magInit}_${py.magFin}`, fb = document.getElementById('mg-fb');
   if (cur === py.magKey) {
+    py.magLocked = true;
     playSFX('ok'); py.magProg++; STATE.daily.count++; saveState();
+    recordTimerPyRead(false);
     const e = MAGNET_MAP[cur];
     fb.className = 'feedback ok'; fb.textContent = `✓ 拼对了：${py.magInit} + ${py.magFin} → ${e[0]}`;
     document.getElementById('mg-res-box').textContent = e[0];
@@ -2157,6 +2492,707 @@ function renderMagnetPanel() {
   const e = MAGNET_MAP[`${py.magInit}_${py.magFin}`];
   if (e) { r.textContent = e[0]; r.style.color = 'var(--green-dark)'; msg.className = 'feedback ok'; msg.textContent = e[2] ? `规则：${e[2]}` : `${py.magInit} + ${py.magFin} → ${e[0]}`; }
   else { r.textContent = '不可直拼'; r.style.color = 'var(--text-dim)'; msg.className = 'feedback hint'; msg.textContent = '请选亮起的韵母相拼'; }
+}
+
+// ============================================================
+// 4B. PY 8: FOUR-LINE THREE-SPACE PINYIN WRITING CANVAS
+// ============================================================
+const pyWrite = {
+  scope: 'all', // 'all' | 'init' | 'final' | 'whole'
+  mode: 'trace', // 'trace' | 'dictate'
+  bag: [],
+  curItem: null,
+  lastSym: null,
+  strokes: [], // Array of strokes; each stroke is Array of { x, y } in CSS px
+  drawing: false,
+  activeStroke: null,
+  sessionDone: 0,
+  canvasBound: false,
+  cssW: 640,
+  cssH: 270
+};
+
+function getWritePool() {
+  if (pyWrite.scope === 'all') return PY_ALL_ITEMS;
+  return PY_ALL_ITEMS.filter(it => it.type === pyWrite.scope);
+}
+
+function initWritePanel() {
+  updateWriteToolbarUI();
+  if (!pyWrite.curItem) {
+    nextWriteItem(false);
+  } else {
+    renderWriteSide();
+  }
+  bindWriteCanvasEvents();
+  syncWriteCanvasSize();
+  redrawWriteCanvas();
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(() => { syncWriteCanvasSize(); redrawWriteCanvas(); });
+  }
+}
+
+function updateWriteToolbarUI() {
+  document.querySelectorAll('[data-wscope]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.wscope === pyWrite.scope);
+  });
+  const traceBtn = document.getElementById('pw-mode-trace');
+  const dictBtn = document.getElementById('pw-mode-dictate');
+  if (traceBtn) traceBtn.classList.toggle('active', pyWrite.mode === 'trace');
+  if (dictBtn) dictBtn.classList.toggle('active', pyWrite.mode === 'dictate');
+  const badge = document.getElementById('pw-done-badge');
+  if (badge) badge.textContent = `本次已写 ${pyWrite.sessionDone} 个`;
+}
+
+function setWriteScope(sc) {
+  pyWrite.scope = sc;
+  pyWrite.bag = [];
+  updateWriteToolbarUI();
+  nextWriteItem(true);
+}
+
+function setWriteMode(m) {
+  pyWrite.mode = m;
+  updateWriteToolbarUI();
+  renderWriteSide();
+  redrawWriteCanvas();
+  if (m === 'dictate' && pyWrite.curItem) playWriteAudio();
+}
+
+function nextWriteItem(autoPlay, keepFb) {
+  const pool = getWritePool();
+  if (!pyWrite.bag.length) pyWrite.bag = shuffleArr(pool);
+  let pickIdx = pyWrite.bag.findIndex(it => it.sym !== pyWrite.lastSym);
+  if (pickIdx === -1) pickIdx = 0;
+  pyWrite.curItem = pyWrite.bag.splice(pickIdx, 1)[0];
+  pyWrite.lastSym = pyWrite.curItem.sym;
+  pyWrite.strokes = [];
+  pyWrite.drawing = false;
+  pyWrite.activeStroke = null;
+  renderWriteSide();
+  updateWriteStrokeStatus();
+  syncWriteCanvasSize();
+  redrawWriteCanvas();
+  if (!keepFb) {
+    const fb = document.getElementById('pw-fb');
+    if (fb) {
+      fb.className = 'feedback';
+      fb.textContent = pyWrite.mode === 'dictate'
+        ? '听读音在四线三格里默写，写好点「✓ 写好下一个」'
+        : '在四线三格里认真写一遍，写好点「✓ 写好下一个」';
+    }
+  }
+  if (autoPlay) playWriteAudio();
+}
+
+function renderWriteSide() {
+  const it = pyWrite.curItem;
+  if (!it) return;
+  const catEl = document.getElementById('pw-cat-badge');
+  const symEl = document.getElementById('pw-target-sym');
+  const tipEl = document.getElementById('pw-target-tip');
+  if (catEl) {
+    catEl.className = `badge ${it.type === 'final' ? 'orange' : (it.type === 'whole' ? 'purple' : '')}`;
+    catEl.textContent = it.catLabel;
+  }
+  if (symEl) {
+    if (pyWrite.mode === 'dictate') {
+      symEl.className = 'write-target-sym hidden-mode';
+      symEl.textContent = '?';
+    } else {
+      symEl.className = `write-target-sym ${it.type}`;
+      symEl.textContent = it.sym;
+    }
+  }
+  if (tipEl) {
+    tipEl.textContent = pyWrite.mode === 'dictate'
+      ? '默写模式已隐藏字母，点「🔊 听读音」反复听，写完可切「描红显示」核对'
+      : `发音要点：${it.tip}`;
+  }
+}
+
+function playWriteAudio() {
+  if (!pyWrite.curItem) return;
+  playAudioKey(`py:${pyWrite.curItem.sym}`, pyWrite.curItem.tts, 0.85);
+}
+
+function updateWriteStrokeStatus() {
+  const el = document.getElementById('pw-stroke-status');
+  if (!el) return;
+  const cnt = pyWrite.strokes.length;
+  if (cnt > 0) {
+    el.textContent = `已落笔 ${cnt} 笔，可以提交了`;
+    el.style.color = 'var(--green-dark)';
+  } else {
+    el.textContent = '尚未落笔 · 请在四线三格中书写';
+    el.style.color = 'var(--text-dim)';
+  }
+}
+
+function syncWriteCanvasSize() {
+  const cv = document.getElementById('write-canvas');
+  if (!cv) return;
+  const rect = cv.getBoundingClientRect();
+  const w = Math.max(300, Math.round(rect.width || pyWrite.cssW || 640));
+  const h = 270;
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  pyWrite.cssW = w;
+  pyWrite.cssH = h;
+  const targetW = Math.round(w * dpr);
+  const targetH = Math.round(h * dpr);
+  if (cv.width !== targetW || cv.height !== targetH) {
+    cv.width = targetW;
+    cv.height = targetH;
+  }
+}
+
+function redrawWriteCanvas() {
+  const cv = document.getElementById('write-canvas');
+  if (!cv || !cv.getContext) return;
+  const ctx = cv.getContext('2d');
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const w = pyWrite.cssW;
+  const h = pyWrite.cssH;
+
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // Cream paper background
+  ctx.fillStyle = '#fffef9';
+  ctx.fillRect(0, 0, w, h);
+
+  // Standard Chinese Pinyin Four-Line Three-Space Geometry
+  const y1 = Math.round(h * 0.16);
+  const y2 = Math.round(h * 0.39);
+  const y3 = Math.round(h * 0.62);
+  const y4 = Math.round(h * 0.85);
+  const padX = 18;
+
+  // Soft highlight tint inside middle space (中格)
+  ctx.fillStyle = 'rgba(248, 113, 113, 0.045)';
+  ctx.fillRect(padX, y2, w - padX * 2, y3 - y2);
+
+  // Space labels on far left margin
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '700 11px "PingFang SC", "Microsoft YaHei", sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('上格', padX + 2, (y1 + y2) / 2);
+  ctx.fillText('中格', padX + 2, (y2 + y3) / 2);
+  ctx.fillText('下格', padX + 2, (y3 + y4) / 2);
+
+  // Line 1 & Line 4 (top / bottom blue dashed guides)
+  ctx.save();
+  ctx.strokeStyle = '#60a5fa';
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([7, 5]);
+  ctx.beginPath();
+  ctx.moveTo(padX, y1); ctx.lineTo(w - padX, y1);
+  ctx.moveTo(padX, y4); ctx.lineTo(w - padX, y4);
+  ctx.stroke();
+  ctx.restore();
+
+  // Line 2 & Line 3 (middle red solid guides)
+  ctx.strokeStyle = '#ef4444';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(padX, y2); ctx.lineTo(w - padX, y2);
+  ctx.moveTo(padX, y3); ctx.lineTo(w - padX, y3);
+  ctx.stroke();
+
+  // Trace guide watermark (描红显示 mode)
+  if (pyWrite.mode === 'trace' && pyWrite.curItem) {
+    const sym = pyWrite.curItem.sym;
+    const spaceH = y3 - y2;
+    let fontSize = Math.round(spaceH / 0.52);
+    ctx.font = `700 ${fontSize}px "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif`;
+    const measured = ctx.measureText(sym).width;
+    const maxW = (w - padX * 2) * 0.72;
+    if (measured > maxW && measured > 0) {
+      fontSize = Math.max(48, Math.floor(fontSize * (maxW / measured)));
+      ctx.font = `700 ${fontSize}px "Segoe UI", "PingFang SC", "Microsoft YaHei", Arial, sans-serif`;
+    }
+    ctx.fillStyle = 'rgba(37, 99, 235, 0.16)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(sym, w / 2, y3 - 1);
+  }
+
+  // Render all user ink strokes
+  ctx.strokeStyle = '#1e293b';
+  ctx.fillStyle = '#1e293b';
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  for (let s = 0; s < pyWrite.strokes.length; s++) {
+    const pts = pyWrite.strokes[s];
+    if (!pts || !pts.length) continue;
+    if (pts.length === 1) {
+      ctx.beginPath();
+      ctx.arc(pts[0].x, pts[0].y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(pts[i].x, pts[i].y);
+      }
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function bindWriteCanvasEvents() {
+  const cv = document.getElementById('write-canvas');
+  if (!cv || pyWrite.canvasBound) return;
+  pyWrite.canvasBound = true;
+
+  const getPt = (e) => {
+    const b = cv.getBoundingClientRect();
+    const bw = b.width || pyWrite.cssW || 640;
+    const bh = b.height || pyWrite.cssH || 270;
+    return {
+      x: (e.clientX - b.left) * (pyWrite.cssW / bw),
+      y: (e.clientY - b.top) * (pyWrite.cssH / bh)
+    };
+  };
+
+  cv.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    syncWriteCanvasSize();
+    pyWrite.drawing = true;
+    try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+    const p = getPt(e);
+    pyWrite.activeStroke = [p];
+    pyWrite.strokes.push(pyWrite.activeStroke);
+    updateWriteStrokeStatus();
+    redrawWriteCanvas();
+  });
+
+  cv.addEventListener('pointermove', (e) => {
+    if (!pyWrite.drawing || !pyWrite.activeStroke) return;
+    e.preventDefault();
+    const p = getPt(e);
+    pyWrite.activeStroke.push(p);
+    redrawWriteCanvas();
+  });
+
+  const endStroke = () => {
+    pyWrite.drawing = false;
+    pyWrite.activeStroke = null;
+  };
+  cv.addEventListener('pointerup', endStroke);
+  cv.addEventListener('pointercancel', endStroke);
+
+  window.addEventListener('resize', () => {
+    if (currentSubject === 'py' && py.tab === 'write') {
+      syncWriteCanvasSize();
+      redrawWriteCanvas();
+    }
+  });
+}
+
+function clearWriteCanvas() {
+  pyWrite.strokes = [];
+  pyWrite.drawing = false;
+  pyWrite.activeStroke = null;
+  playSFX('click');
+  updateWriteStrokeStatus();
+  redrawWriteCanvas();
+}
+
+function submitPyWrite() {
+  const fb = document.getElementById('pw-fb');
+  if (pyWrite.strokes.length < 1) {
+    playSFX('err');
+    if (fb) {
+      fb.className = 'feedback hint';
+      fb.textContent = '请先在四线三格里写一遍再提交哦';
+    }
+    showToast('请先在四线三格里写一遍再提交哦');
+    return;
+  }
+  playSFX('ok');
+  const doneSym = pyWrite.curItem ? pyWrite.curItem.sym : '';
+  pyWrite.sessionDone++;
+  STATE.daily.count++;
+  saveState();
+  recordTimerPyWrite();
+  updateWriteToolbarUI();
+  if (fb) {
+    fb.className = 'feedback ok';
+    fb.textContent = `✓ 「${doneSym}」书写完成！已记录，继续写下一个`;
+  }
+  nextWriteItem(pyWrite.mode === 'dictate', true);
+}
+
+function skipPyWrite() {
+  playSFX('click');
+  nextWriteItem(pyWrite.mode === 'dictate');
+}
+
+// ============================================================
+// 4C. PARENT-CONTROLLED LEARNING TIMER & 3D TRACKING
+// ============================================================
+let TIMER = null;
+let timerInterval = null;
+let pendingTimerAction = null;
+let lastPyReadThrottleAt = 0;
+
+function formatClock(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+function formatDurationZh(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  if (m <= 0) return `${r}秒`;
+  if (r === 0) return `${m}分钟`;
+  return `${m}分${String(r).padStart(2, '0')}秒`;
+}
+
+function formatDateTime(d) {
+  const y = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  const da = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${y}-${mo}-${da} ${hh}:${mm}`;
+}
+
+function getTimerSnapshot() {
+  if (!TIMER || !TIMER.active) return { focusedSec: 0, remainingSec: 0 };
+  let focused = TIMER.baseElapsedSec || 0;
+  if (!TIMER.paused && TIMER.segmentStartAt) {
+    focused += Math.max(0, Math.floor((Date.now() - TIMER.segmentStartAt) / 1000));
+  }
+  if (focused > TIMER.durationSec) focused = TIMER.durationSec;
+  const remaining = Math.max(0, TIMER.durationSec - focused);
+  return { focusedSec: focused, remainingSec: remaining };
+}
+
+function saveTimerState() {
+  try {
+    if (TIMER && TIMER.active) {
+      const snap = getTimerSnapshot();
+      TIMER.remainingSec = snap.remainingSec;
+      localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(TIMER));
+    } else {
+      localStorage.removeItem(TIMER_STORAGE_KEY);
+    }
+  } catch (e) {}
+}
+
+function loadTimerState() {
+  try {
+    const raw = localStorage.getItem(TIMER_STORAGE_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    if (!obj || !obj.active || !obj.durationSec) return null;
+    return obj;
+  } catch (e) {
+    return null;
+  }
+}
+
+function isTimerRunning() {
+  return !!(TIMER && TIMER.active && !TIMER.paused);
+}
+
+function recordTimerMath(isFirstTryOk) {
+  if (!isTimerRunning()) return;
+  TIMER.mathDone = (TIMER.mathDone || 0) + 1;
+  if (isFirstTryOk) TIMER.mathOk = (TIMER.mathOk || 0) + 1;
+  saveTimerState();
+  renderTimerBar();
+}
+
+function recordTimerPyRead(useThrottle) {
+  if (!isTimerRunning()) return;
+  if (useThrottle) {
+    const now = Date.now();
+    if (now - lastPyReadThrottleAt < 800) return;
+    lastPyReadThrottleAt = now;
+  }
+  TIMER.pyRead = (TIMER.pyRead || 0) + 1;
+  saveTimerState();
+  renderTimerBar();
+}
+
+function recordTimerPyWrite() {
+  if (!isTimerRunning()) return;
+  TIMER.pyWrite = (TIMER.pyWrite || 0) + 1;
+  saveTimerState();
+  renderTimerBar();
+}
+
+function selectTimerPreset(min) {
+  const inp = document.getElementById('tm-custom-min');
+  if (inp) inp.value = String(min);
+  syncTimerPresetHighlight();
+}
+
+function syncTimerPresetHighlight() {
+  const inp = document.getElementById('tm-custom-min');
+  const val = inp ? parseInt(inp.value, 10) : 15;
+  document.querySelectorAll('#tm-dur-pills .dur-pill').forEach(btn => {
+    btn.classList.toggle('active', Number(btn.dataset.min) === val);
+  });
+}
+
+function renderTimerHistoryHtml(list) {
+  if (!list || !list.length) {
+    return '<div class="muted" style="text-align:center;padding:12px;">还没有定时学习记录，点击上方「开始定时学习」开启第一次记录吧！</div>';
+  }
+  return list.slice(0, 30).map(h => {
+    const acc = h.mathDone > 0 ? Math.round((h.mathOk / h.mathDone) * 100) + '%' : '-';
+    const tag = h.earlyEnd ? '提前结束' : '准点完成';
+    const noteHtml = h.note ? ` · <span style="color:var(--blue-dark);">${h.note.replace(/</g, '&lt;')}</span>` : '';
+    return `<div class="hist-item">
+      <div class="hist-top">
+        <span>${h.endedAt}${noteHtml}</span>
+        <span>定时 ${h.durationMin}分 · 实学 ${formatDurationZh(h.actualSec)}（${tag}）</span>
+      </div>
+      <div class="hist-metrics">
+        <span style="color:var(--blue-dark);">🧮 数学 ${h.mathDone}题（对率 ${acc}）</span>
+        <span style="color:var(--orange-dark);">🔊 拼音读 ${h.pyRead}次</span>
+        <span style="color:var(--purple-dark);">✍️ 拼音写 ${h.pyWrite}个</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openTimerModal() {
+  const runningNotice = document.getElementById('tm-running-notice');
+  const setupBox = document.getElementById('tm-setup-box');
+  if (TIMER && TIMER.active) {
+    const snap = getTimerSnapshot();
+    runningNotice.classList.remove('hidden');
+    setupBox.classList.add('hidden');
+    document.getElementById('tm-running-desc').textContent =
+      `剩余 ${formatClock(snap.remainingSec)} · 数学 ${TIMER.mathDone}题 · 拼音读 ${TIMER.pyRead}次 · 拼音写 ${TIMER.pyWrite}个`;
+  } else {
+    runningNotice.classList.add('hidden');
+    setupBox.classList.remove('hidden');
+    syncTimerPresetHighlight();
+  }
+  const hist = STATE.timerHistory || [];
+  document.getElementById('tm-hist-cnt').textContent = `${hist.length} 条`;
+  document.getElementById('tm-history-list').innerHTML = renderTimerHistoryHtml(hist);
+  document.getElementById('timer-modal').classList.add('open');
+}
+
+function startTimerSession() {
+  const minVal = parseInt(document.getElementById('tm-custom-min').value, 10);
+  if (isNaN(minVal) || minVal < 1 || minVal > 120) {
+    showToast('请输入 1~120 之间的分钟数');
+    return;
+  }
+  const note = (document.getElementById('tm-note-in').value || '').trim();
+  const locked = !!document.getElementById('tm-lock-chk').checked;
+  const now = Date.now();
+  const durSec = minVal * 60;
+
+  TIMER = {
+    active: true,
+    startedAt: now,
+    durationSec: durSec,
+    remainingSec: durSec,
+    baseElapsedSec: 0,
+    segmentStartAt: now,
+    paused: false,
+    locked: locked,
+    note: note,
+    mathDone: 0,
+    mathOk: 0,
+    pyRead: 0,
+    pyWrite: 0
+  };
+  lastPyReadThrottleAt = 0;
+  saveTimerState();
+  closeModal('timer-modal');
+  startTimerLoop();
+  renderTimerBar();
+  playSFX('ok');
+  showToast(`⏱️ 已开启 ${minVal} 分钟定时学习！`);
+}
+
+function startTimerLoop() {
+  if (timerInterval) clearInterval(timerInterval);
+  timerInterval = setInterval(tickTimer, 500);
+}
+
+function stopTimerLoop() {
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+}
+
+function tickTimer() {
+  if (!TIMER || !TIMER.active) {
+    stopTimerLoop();
+    return;
+  }
+  const snap = getTimerSnapshot();
+  TIMER.remainingSec = snap.remainingSec;
+  renderTimerBar();
+  if (!TIMER.paused && snap.remainingSec <= 0) {
+    finishTimerSession(false);
+  }
+}
+
+function renderTimerBar() {
+  const bar = document.getElementById('timer-bar');
+  const topBtn = document.getElementById('btn-timer-top');
+  if (!TIMER || !TIMER.active) {
+    if (bar) bar.classList.add('hidden');
+    document.body.classList.remove('timer-active');
+    if (topBtn) { topBtn.classList.remove('running'); topBtn.textContent = '⏱️ 定时'; }
+    return;
+  }
+  const snap = getTimerSnapshot();
+  document.body.classList.add('timer-active');
+  if (bar) {
+    bar.classList.remove('hidden');
+    bar.classList.toggle('paused', !!TIMER.paused);
+    bar.classList.toggle('warn', !TIMER.paused && snap.remainingSec <= 60);
+  }
+  if (topBtn) {
+    topBtn.classList.add('running');
+    topBtn.textContent = TIMER.paused ? '⏱️ 已暂停' : `⏱️ ${formatClock(snap.remainingSec)}`;
+  }
+  document.getElementById('tb-clock').textContent = formatClock(snap.remainingSec);
+  const pct = TIMER.durationSec > 0 ? Math.max(0, Math.min(100, Math.round((snap.remainingSec / TIMER.durationSec) * 100))) : 0;
+  document.getElementById('tb-prog-fill').style.width = `${pct}%`;
+  const statusTxt = TIMER.paused ? '已暂停（暂停期间不计数）' : (TIMER.note || `定时 ${Math.round(TIMER.durationSec / 60)} 分钟${TIMER.locked ? ' · 🔒已加锁' : ''}`);
+  document.getElementById('tb-meta').textContent = statusTxt;
+  document.getElementById('tb-math').textContent = String(TIMER.mathDone || 0);
+  document.getElementById('tb-pyread').textContent = String(TIMER.pyRead || 0);
+  document.getElementById('tb-pywrite').textContent = String(TIMER.pyWrite || 0);
+  document.getElementById('tb-pause-btn').textContent = TIMER.paused ? '▶ 继续' : '⏸ 暂停';
+}
+
+function requestTimerAction(action) {
+  if (!TIMER || !TIMER.active) return;
+  if (!TIMER.locked) {
+    if (action === 'togglePause') toggleTimerPause();
+    else if (action === 'finish') finishTimerSession(true);
+    return;
+  }
+  pendingTimerAction = action;
+  const titleEl = document.getElementById('tpwd-title');
+  const descEl = document.getElementById('tpwd-desc');
+  if (action === 'togglePause') {
+    titleEl.textContent = TIMER.paused ? '🔒 家长验证 · 继续计时' : '🔒 家长验证 · 暂停计时';
+    descEl.textContent = '已开启家长密码锁，请输入家长密码后再继续操作（默认 1234）';
+  } else {
+    titleEl.textContent = '🔒 家长验证 · 提前结束计时';
+    descEl.textContent = '请输入家长密码确认提前结束并生成本次学习报告（默认 1234）';
+  }
+  document.getElementById('tpwd-in').value = '';
+  document.getElementById('tpwd-err').textContent = '';
+  document.getElementById('timer-pwd-modal').classList.add('open');
+  setTimeout(() => {
+    const inp = document.getElementById('tpwd-in');
+    if (inp) inp.focus();
+  }, 50);
+}
+
+function confirmTimerPwd() {
+  const val = (document.getElementById('tpwd-in').value || '').trim();
+  if (val !== STATE.parentPwd) {
+    playSFX('err');
+    document.getElementById('tpwd-err').textContent = '密码不对哦（默认家长密码为 1234）';
+    return;
+  }
+  closeModal('timer-pwd-modal');
+  const act = pendingTimerAction;
+  pendingTimerAction = null;
+  if (act === 'togglePause') toggleTimerPause();
+  else if (act === 'finish') finishTimerSession(true);
+}
+
+function toggleTimerPause() {
+  if (!TIMER || !TIMER.active) return;
+  if (!TIMER.paused) {
+    const snap = getTimerSnapshot();
+    TIMER.baseElapsedSec = snap.focusedSec;
+    TIMER.segmentStartAt = null;
+    TIMER.paused = true;
+    saveTimerState();
+    renderTimerBar();
+    showToast('⏸ 计时已暂停（暂停期间暂不计入定时统计）');
+  } else {
+    TIMER.segmentStartAt = Date.now();
+    TIMER.paused = false;
+    saveTimerState();
+    renderTimerBar();
+    showToast('▶ 计时继续！');
+  }
+}
+
+function finishTimerSession(isEarly) {
+  if (!TIMER || !TIMER.active) return;
+  stopTimerLoop();
+  const snap = getTimerSnapshot();
+  const rec = {
+    id: 't_' + Date.now(),
+    endedAt: formatDateTime(new Date()),
+    durationMin: Math.round(TIMER.durationSec / 60),
+    actualSec: isEarly ? snap.focusedSec : TIMER.durationSec,
+    earlyEnd: !!isEarly,
+    note: TIMER.note || '',
+    mathDone: TIMER.mathDone || 0,
+    mathOk: TIMER.mathOk || 0,
+    pyRead: TIMER.pyRead || 0,
+    pyWrite: TIMER.pyWrite || 0
+  };
+  TIMER = null;
+  saveTimerState();
+  renderTimerBar();
+
+  if (!Array.isArray(STATE.timerHistory)) STATE.timerHistory = [];
+  STATE.timerHistory.unshift(rec);
+  if (STATE.timerHistory.length > 60) STATE.timerHistory.length = 60;
+  saveState();
+
+  playSFX('alarm');
+  showTimerReport(rec);
+}
+
+function showTimerReport(rec) {
+  const accStr = rec.mathDone > 0 ? `一次正确率 ${Math.round((rec.mathOk / rec.mathDone) * 100)}%` : '本次未练数学';
+  const totalCount = rec.mathDone + rec.pyRead + rec.pyWrite;
+  document.getElementById('tr-title').textContent = rec.earlyEnd ? '⏰ 本次定时学习报告（提前结算）' : '⏰ 时间到！本次定时学习报告';
+  document.getElementById('tr-sub').textContent = (rec.note ? `备注：${rec.note} · ` : '') + '数据已自动保存到家长看板历史记录';
+  document.getElementById('tr-plan').textContent = `${rec.durationMin} 分钟`;
+  document.getElementById('tr-actual').textContent = formatDurationZh(rec.actualSec);
+  document.getElementById('tr-total').textContent = `${totalCount} 项`;
+  document.getElementById('tr-math').textContent = `${rec.mathDone} 题`;
+  document.getElementById('tr-math-acc').textContent = accStr;
+  document.getElementById('tr-pyread').textContent = `${rec.pyRead} 次`;
+  document.getElementById('tr-pywrite').textContent = `${rec.pyWrite} 个`;
+  document.getElementById('timer-report-modal').classList.add('open');
+}
+
+function restoreTimerOnBoot() {
+  const saved = loadTimerState();
+  if (!saved) return;
+  TIMER = saved;
+  const snap = getTimerSnapshot();
+  if (!TIMER.paused && snap.remainingSec <= 0) {
+    finishTimerSession(false);
+    return;
+  }
+  renderTimerBar();
+  startTimerLoop();
 }
 
 // ============================================================
@@ -2203,6 +3239,12 @@ function unlockParent() {
   } else document.getElementById('parent-pwd-err').textContent = '密码不对（默认 1234）';
 }
 function renderParentBody() {
+  const hist = STATE.timerHistory || [];
+  const cntEl = document.getElementById('p-timer-cnt');
+  const histEl = document.getElementById('p-timer-history');
+  if (cntEl) cntEl.textContent = `${hist.length} 条`;
+  if (histEl) histEl.innerHTML = renderTimerHistoryHtml(hist);
+
   const rows = MATH_CATS.map(c => {
     const x = STATE.mathStats[c.id] || { done: 0, ok: 0, totalMs: 0 };
     const acc = x.done ? Math.round(x.ok / x.done * 100) + '%' : '-';
@@ -2285,6 +3327,7 @@ document.addEventListener('keydown', e => {
 updateTopBar();
 renderMathCats();
 nextMathQ();
+restoreTimerOnBoot();
 </script>
 </body>
 </html>
